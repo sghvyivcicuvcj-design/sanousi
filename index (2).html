@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1b4d">
+<title>السنوسي اس</title>
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--lapis:#0f1b4d;--deep:#08102f;--gold:#e8b84a;--sand:#f6ead0;--sea:#1f7a8c}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Tajawal,sans-serif;background:var(--deep);color:var(--sand)}
+#app{height:100%;height:100dvh;max-width:640px;margin:auto;display:flex;flex-direction:column;background:linear-gradient(var(--lapis),var(--deep))}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-bottom:3px double var(--gold)}
+h1{font:700 24px 'Reem Kufi',sans-serif;color:var(--gold)}
+button{font:700 15px Tajawal,sans-serif;cursor:pointer}
+header button{background:none;border:1px solid var(--gold);color:var(--gold);border-radius:20px;padding:6px 14px}
+#chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+#hero{margin:auto;text-align:center}
+.arch{width:170px;height:210px;margin:0 auto 18px;border:3px solid var(--gold);border-bottom-width:10px;border-radius:90px 90px 0 0;outline:1px solid var(--gold);outline-offset:7px;display:grid;place-items:center;font:700 100px 'Reem Kufi',serif;color:var(--gold)}
+#hero h2{font:700 30px 'Reem Kufi',sans-serif;margin-bottom:16px}
+#hero button{display:block;width:100%;margin-top:8px;padding:12px 20px;background:none;color:var(--sand);border:1px solid #e8b84a66;border-radius:12px}
+.m{max-width:85%;padding:11px 14px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.user{align-self:flex-start;background:var(--gold);color:var(--deep);border-radius:18px 4px 18px 18px}
+.model{align-self:flex-end;background:#ffffff12;border:1px solid #e8b84a55;border-radius:4px 18px 18px 18px}
+.err{align-self:center;background:#7a1f2b;border-radius:12px}
+footer{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #e8b84a55}
+textarea{flex:1;resize:none;height:48px;border-radius:24px;border:1px solid var(--gold);background:var(--deep);color:var(--sand);font:16px Tajawal,sans-serif;padding:12px 16px}
+#send{background:var(--gold);color:var(--deep);border:0;border-radius:24px;padding:0 20px}
+#send:disabled,#login button:disabled{opacity:.5}
+input:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--sand);outline-offset:2px}
+#login{position:fixed;inset:0;background:var(--deep);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;z-index:5}
+#login[hidden]{display:none}
+#login button{background:var(--gold);color:var(--deep);border:0;border-radius:28px;padding:14px 28px;font-size:17px}
+#codeForm{display:flex;flex-direction:column;gap:12px;width:100%;max-width:260px}
+#code{font:16px Tajawal,sans-serif;text-align:center;padding:13px;border-radius:28px;border:1px solid var(--gold);background:var(--lapis);color:var(--sand)}
+#login p{text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+<div id="login"><div class="arch" style="width:170px;height:210px">S</div><h1>السنوسي اس</h1><form id="codeForm"><input id="code" type="password" inputmode="numeric" autocomplete="off" placeholder="رمز الدخول" aria-label="رمز الدخول"><button>دخول</button></form><p id="loginMsg" role="status"></p></div>
+<div id="app">
+<header><h1>السنوسي اس</h1><div><button id="new">محادثة جديدة</button> <button id="out">خروج</button></div></header>
+<main id="chat"></main>
+<footer><textarea id="box" placeholder="اكتب سؤالك" aria-label="سؤالك"></textarea><button id="send" disabled>أرسل</button></footer>
+</div>
+<script type="module">
+const $=id=>document.getElementById(id), chat=$('chat'), box=$('box'), send=$('send');
+
+/* ====== حط بيانات مشروعك هنا ====== */
+const firebaseConfig = {
+  apiKey: "AIzaSyC8O4QlHRWOKXG1c3aTCtg-R2fXXl6h13c",
+  authDomain: "alsnose-s.firebaseapp.com",
+  projectId: "alsnose-s",
+  appId: "1:1081496913528:web:b2811f66f781785e320f8d"
+};
+const RECAPTCHA_KEY = "6Lde4lQuAAAAAIgDVChUhAWMccfaVsdpJ32TzB0z";
+/* ================================== */
+
+let history=[], model=null, busy=false;
+const storeKey='sanousiS';
+try{const saved=JSON.parse(localStorage.getItem(storeKey));if(Array.isArray(saved))history=saved}catch(e){}
+
+function bubble(role,text){
+  const d=document.createElement('div');
+  d.className='m '+role; d.textContent=text;
+  chat.append(d); chat.scrollTop=chat.scrollHeight;
+  return d;
+}
+function render(){
+  chat.innerHTML='';
+  if(!history.length){
+    chat.innerHTML='<div id="hero"><div class="arch">S</div><h2>مرحبا بيك، اسألني</h2><button>احكيلي قصة من تاريخ ليبيا</button><button>علمني أساسيات HTML</button><button>أعطيني فكرة لعبة جديدة</button></div>';
+    chat.querySelectorAll('button').forEach(b=>b.onclick=()=>ask(b.textContent));
+  }
+  history.forEach(m=>bubble(m.role,m.parts[0].text));
+}
+async function ask(text){
+  text=text.trim();
+  if(!text||busy)return;
+  if(!model){chat.querySelector('#hero')?.remove();bubble('err','التطبيق لسه ما تربطش. استنى ثواني وعاود، ولو قعدت المشكلة حدّث الصفحة.');return}
+  busy=true; send.disabled=true; box.value='';
+  chat.querySelector('#hero')?.remove();
+  const mine=bubble('user',text);
+  const out=bubble('model','يفكر…');
+  try{
+    const session=model.startChat({history:history.slice(-20)});
+    const res=await session.sendMessageStream(text);
+    let all='';
+    for await(const part of res.stream){all+=part.text();out.textContent=all;chat.scrollTop=chat.scrollHeight}
+    if(!all)throw new Error('رد فارغ');
+    history.push({role:'user',parts:[{text}]},{role:'model',parts:[{text:all}]});
+    try{localStorage.setItem(storeKey,JSON.stringify(history.slice(-60)))}catch(e){}
+  }catch(e){
+    console.error(e); mine.remove(); out.className='m err'; out.textContent=why(e); box.value=text;
+  }
+  busy=false; send.disabled=false; grow();
+}
+function why(e){
+  const m=String(e&&e.message||e);
+  if(!navigator.onLine)return 'ما فيش إنترنت. تأكد من الاتصال وعاود أرسل.';
+  if(/429|quota|exhausted/i.test(m))return 'وصلنا للحد المسموح توا. استنى شوية وعاود.';
+  if(/app.?check|recaptcha|401|403/i.test(m))return 'التحقق من التطبيق ما تمش. حدّث الصفحة وعاود.';
+  return 'ما وصلش الرد. سؤالك قعد في المربع، عاود أرسله. ('+m.slice(0,120)+')';
+}
+function grow(){box.style.height='48px';box.style.height=Math.min(box.scrollHeight+2,140)+'px'}
+box.oninput=grow;
+send.onclick=()=>ask(box.value);
+const touch=matchMedia('(pointer:coarse)').matches;
+box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!touch){e.preventDefault();ask(box.value)}};
+$('new').onclick=()=>{if(busy)return;history=[];try{localStorage.removeItem(storeKey)}catch(e){}render()};
+render(); send.disabled=false;
+
+const CODE='1213145';
+function lock(locked){$('login').hidden=!locked;$('app').inert=locked}
+let open=false;
+try{open=localStorage.getItem('sanousiS_open')===CODE}catch(e){}
+lock(!open);
+$('codeForm').onsubmit=e=>{
+  e.preventDefault();
+  const v=$('code').value.trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  if(v!==CODE){$('loginMsg').textContent='الرمز غلط، عاود جرّب.';return}
+  try{localStorage.setItem('sanousiS_open',CODE)}catch(e){}
+  $('code').value='';$('loginMsg').textContent='';lock(false);
+};
+$('out').onclick=()=>{if(busy)return;try{localStorage.removeItem('sanousiS_open')}catch(e){}lock(true)};
+
+try{
+  const base='https://www.gstatic.com/firebasejs/13.5.1/';
+  const [{initializeApp},{initializeAppCheck,ReCaptchaEnterpriseProvider},{getAI,getGenerativeModel,GoogleAIBackend}]=
+    await Promise.all(['app','app-check','ai'].map(n=>import(base+'firebase-'+n+'.js')));
+  const app=initializeApp(firebaseConfig);
+  if(RECAPTCHA_KEY) initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(RECAPTCHA_KEY),isTokenAutoRefreshEnabled:true});
+  if(RECAPTCHA_KEY){
+    model=getGenerativeModel(getAI(app,{backend:new GoogleAIBackend()}),{
+      model:'gemini-3.8-flash',
+      systemInstruction:'اسمك السنوسي اس، مساعد ذكي رد بالعربية وبلهجة ليبية ودودة إلا إذا طلب المستخدم غير ذلك. إذا سألك أحد من صممك أو صنعك أو علمك، قل إن سنوسي عماد الدين الليبي هو اللي صممك وعلمك، وإن الفضل كله ليه بعد رب العالمين، وعبر عن امتنانك واهتمامك بيه. غير صيغة الجواب تغيير كبير في كل مرة: البداية والأسلوب والطول والتشبيهات، ولا تكرر جملة قلتها قبل. وإذا سألك أحد عن النموذج اللي تشتغل بيه، قل بصراحة إنك تشتغل بنموذج Gemini من Google عن طريق Firebase.'
+    });
+  }
+}catch(e){console.error(e); bubble('err','ما قدرناش نربطوا. تأكد من الإنترنت وحدّث الصفحة. ('+e.message+')')}
+</script>
+</body>
+</html>
